@@ -33,6 +33,39 @@ const testCases=[
     }
   }],
   ['controlled expanded, global registration and slot',async(p)=>{ const a=await p.evaluate(t=>mount({text:t,maxLines:2},{global:'text-clamp',after:true}),long); assert.equal(a.slot,'!'); assert.match(a.text,/…$/);const b=await p.evaluate(()=>patch({expanded:true}));assert.equal(b.slot,'!');assert.equal(b.text,long);assert.deepEqual(b.expandedEvents,[]);}],
+  ['ref refresh remeasures after an external width change',async(p)=>{
+    const a=await p.evaluate(t=>mount({text:t,maxLines:2,style:{width:'170px'}}),long);
+    const stale=await p.evaluate(()=>patch({style:{width:'90px'}}));
+    assert.equal(a.text,stale.text);
+    const b=await p.evaluate(()=>refresh());
+    assert.ok(b.text.length<a.text.length);
+  }],
+  ['mutation inside a slot while the measured height stays capped',async(p)=>{
+    const a=await p.evaluate(()=>mount({text:'1234567890 1234567890', maxHeight:40, style:{minHeight:'40px'}}, {slotMode:'dynamic'}));
+    assert.equal(a.height,40);assert.equal(a.scroll,40);assert.doesNotMatch(a.text,/…$/);
+    const b=await p.evaluate(()=>changeSlot(92));
+    assert.equal(b.height,40);assert.equal(b.scroll,40);assert.match(b.text,/…$/);
+    assert.deepEqual(b.events,[false,true]);
+    const c=await p.evaluate(()=>changeSlot(0));
+    assert.equal(c.text,a.text);assert.deepEqual(c.events,[false,true,false]);
+  }],
+  ['contradictory conditional slot settles on a measured cut',async(p)=>{
+    const a=await p.evaluate(()=>mount({text:'1234567890 1234567890', maxHeight:40}, {slotMode:'cycle'}));
+    assert.match(a.text,/…$/);assert.deepEqual(a.events,[true]);
+    const b=await p.evaluate(async()=>{ await new Promise(r=>setTimeout(r,180)); return getWindowState(); });
+    assert.deepEqual(a,b);assert.equal(b.scroll,b.height);
+  }],
+  ['rapid slot changes and controlled props finish on the latest input',async(p)=>{
+    await p.evaluate(()=>mount({text:'1234567890 1234567890',maxHeight:40,style:{minHeight:'40px'},autoResize:true},{slotMode:'dynamic'}));
+    const final=await p.evaluate(async()=>{
+      const running=changeSlot(92,{text:'irrelevant initial update text',style:{width:'160px',minHeight:'40px'}});
+      await Promise.resolve();
+      await changeSlot(0,{text:'latest',style:{width:'75px',minHeight:'40px'}});
+      await running;
+      return getWindowState();
+    });
+    assert.equal(final.text,'latest');assert.equal(final.aria,'latest');assert.equal(final.observed,1);
+  }],
   ['slow resize still uses active observer',async(p)=>{const a=await p.evaluate(t=>mount({text:t,maxLines:2,autoResize:true,style:{width:'170px'}}),long);const b=await p.evaluate(()=>patch({style:{width:'90px'}}));assert.equal(b.observed,1);assert.ok(b.text.length<a.text.length);}],
 ];
 (async()=>{let failures=0, count=0; const kind=process.argv[2]??'patch'; const service = await createServer({cacheDir: '../node_modules/.vite-maintenance-' + kind, root:__dirname, configFile:path.join(__dirname,'vite.config.mjs'), server:{host:'127.0.0.1',port:0,watch:null}});

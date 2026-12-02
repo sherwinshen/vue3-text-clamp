@@ -2,7 +2,7 @@
   "name": "vue3-text-clamp",
   "author": "Sherwin Shen",
   "description": "Vue3 component which allows you to ellipsis your multiline text.",
-  "version": "0.1.3",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -55,6 +55,7 @@
   ],
   "exports": {
     ".": {
+      "unpkg": "./lib/text-clamp.js",
       "import": {
         "types": "./lib/types/index.d.ts",
         "default": "./lib/text-clamp.esm.js"
@@ -70,6 +71,36 @@
     "./lib/types/text-clamp": {
       "types": "./lib/types/text-clamp.d.ts"
     },
+    "./lib/text-clamp.js": {
+      "import": {
+        "types": "./lib/types/index.d.ts",
+        "default": "./lib/text-clamp.esm.js"
+      },
+      "require": {
+        "types": "./lib/types/index.d.cts",
+        "default": "./lib/text-clamp.cjs"
+      }
+    },
+    "./lib/text-clamp.esm.js": {
+      "import": {
+        "types": "./lib/types/index.d.ts",
+        "default": "./lib/text-clamp.esm.js"
+      },
+      "require": {
+        "types": "./lib/types/index.d.cts",
+        "default": "./lib/text-clamp.cjs"
+      }
+    },
+    "./lib/text-clamp.mjs": {
+      "import": {
+        "types": "./lib/types/index.d.ts",
+        "default": "./lib/text-clamp.esm.js"
+      },
+      "require": {
+        "types": "./lib/types/index.d.cts",
+        "default": "./lib/text-clamp.cjs"
+      }
+    },
     "./*": "./*"
   },
   "unpkg": "./lib/text-clamp.js",
@@ -77,6 +108,7 @@
   "files": [
     "lib",
     "THIRD_PARTY_NOTICES",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "COMPATIBILITY.md"
   ]
 }

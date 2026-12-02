@@ -30,24 +30,17 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, ref, reactive, onMounted, onBeforeUnmount, watch, nextTick } from "vue";
+import { computed, ref, reactive, onMounted, onBeforeUnmount, onUpdated, useSlots, watch, nextTick } from "vue";
 import * as resizeDetector from "resize-detector";
 import { splitGraphemes } from "unicode-segmenter/grapheme";
+import type { TextClampProps, TextClampSlotState } from "./index";
 
 // Node exposes this legacy CommonJS dependency through namespace.default;
 // browser bundlers can resolve its native named ESM exports instead.
 const { addListener, removeListener } = Reflect.get(resizeDetector, "default") ?? resizeDetector;
 
 const props = withDefaults(
-  defineProps<{
-    text: string;
-    maxHeight?: string | number;
-    maxLines?: number;
-    expanded?: boolean;
-    location?: "start" | "middle" | "end";
-    ellipsis?: string;
-    autoResize?: boolean;
-  }>(),
+  defineProps<TextClampProps>(),
   {
     expanded: false,
     location: "end",
@@ -55,6 +48,9 @@ const props = withDefaults(
     autoResize: false,
   }
 );
+defineSlots<{ before?: (state: TextClampSlotState) => any; after?: (state: TextClampSlotState) => any }>();
+const slots = useSlots();
+
 const emits = defineEmits<{
   (e: "clamp-change", data: boolean): void;
   (e: "update:expanded", data: boolean): void;
@@ -98,7 +94,7 @@ const update = () => {
 };
 let observed: HTMLElement | null = null;
 const cleanUp = () => {
-  if (observed) removeListener(observed, update);
+  if (observed) removeListener(observed, onResize);
   observed = null;
 };
 const syncResize = () => {
@@ -106,7 +102,7 @@ const syncResize = () => {
   if (root === observed) return;
   cleanUp();
   if (root) {
-    addListener(root, update);
+    addListener(root, onResize);
     observed = root;
   }
 };
@@ -116,7 +112,7 @@ const init = () => {
     clampAt(textLength.value);
   } else {
     state.offset = textLength.value;
-    update();
+    syncLayout(true);
   }
 };
 
@@ -232,7 +228,7 @@ watch(
     if (val) {
       clampAt(textLength.value);
     } else {
-      update();
+      syncLayout(true);
     }
     if (props.expanded !== val) {
       emits("update:expanded", val);
@@ -242,10 +238,10 @@ watch(
 );
 
 watch(
-  [() => props.maxLines, () => props.maxHeight, () => props.ellipsis, () => props.location, isClamped],
+  [() => props.maxLines, () => props.maxHeight, () => props.ellipsis, () => props.location],
   () => {
     nextTick(() => {
-      update();
+      if (mounted) syncLayout(true);
     });
   }
 );
@@ -253,15 +249,111 @@ watch(
   [() => props.text, () => props.autoResize],
   () => {
     nextTick(() => {
-      init();
+      if (mounted) init();
     });
   }
 );
+function onResize() {
+  syncLayout();
+}
+
+let mounted = false;
+let slotObserver: MutationObserver | undefined;
+let watchingSlots = false;
+let reconciling = false;
+let rerun = false;
+let cycleSignature: string | undefined;
+const hasSlots = () => !!(slots.before || slots.after);
+
+function slotSignature() {
+  const root = textClampRef.value;
+  const content = contentRef.value;
+  if (!root || !content) return "";
+  return JSON.stringify([
+    root.getBoundingClientRect().width, root.parentElement?.getBoundingClientRect().width,
+    root.getBoundingClientRect().height,
+    Array.from(content.childNodes, node => node === textRef.value ? null :
+      node instanceof Element ? node.outerHTML : node.textContent),
+  ]);
+}
+
+function syncLayout(invalidate = false) {
+  if (!mounted) return;
+  if (!hasSlots()) {
+    update();
+    return;
+  }
+  if (invalidate) {
+    cycleSignature = undefined;
+    if (reconciling) rerun = true;
+  }
+  if (reconciling || (cycleSignature !== undefined && cycleSignature === slotSignature())) return;
+  cycleSignature = undefined;
+  reconciling = true;
+  void reconcileSlots();
+}
+
+async function reconcileSlots() {
+  try {
+    if (state.localExpanded || !props.text) return;
+    // Scope reconciliation to actual named slots; the no-slot resize path remains
+    // synchronous. If the slot alternates with clamped, retain the measured cut.
+    await nextTick();
+    if (!mounted || state.localExpanded || rerun) return;
+    const displayedAsClamped = isClamped.value;
+    update();
+    if (displayedAsClamped === isClamped.value) return;
+    const firstOffset = state.offset;
+    await nextTick();
+    if (!mounted || state.localExpanded || rerun) return;
+    update();
+    if (displayedAsClamped === isClamped.value) {
+      if (!displayedAsClamped) clampAt(firstOffset);
+      await nextTick();
+      if (mounted && !rerun) cycleSignature = slotSignature();
+    }
+  } finally {
+    reconciling = false;
+    if (rerun) {
+      rerun = false;
+      syncLayout(true);
+    }
+  }
+}
+
+function syncSlotObserver() {
+  const active = hasSlots();
+  if (watchingSlots === active) return;
+  watchingSlots = active;
+  slotObserver?.disconnect();
+  if (!active || typeof MutationObserver === "undefined" || !contentRef.value) return;
+  slotObserver ??= new MutationObserver(records => {
+    const text = textRef.value;
+    if (records.some(({ target }) => !text?.contains(target))) syncLayout();
+  });
+  slotObserver.observe(contentRef.value, { subtree: true, childList: true, attributes: true, characterData: true });
+}
+
+function refresh() {
+  if (!mounted) return;
+  void nextTick(() => syncLayout(true));
+}
+defineExpose({ refresh });
+
+onUpdated(() => {
+  if (watchingSlots === hasSlots()) return;
+  syncSlotObserver();
+  syncLayout(true);
+});
 onBeforeUnmount(() => {
+  mounted = false;
+  slotObserver?.disconnect();
   cleanUp();
   if (clampEvent !== undefined) clearTimeout(clampEvent);
 });
 onMounted(() => {
+  mounted = true;
+  syncSlotObserver();
   init();
   scheduleClampEvent();
 });

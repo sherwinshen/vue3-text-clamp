@@ -9,7 +9,15 @@ test('native exports preserve default component and withInstall', () => {
   const require = createRequire(import.meta.url);
   assert.equal(typeof withInstall, 'function');
   assert.equal(typeof TextClamp.install, 'function');
-  assert.equal(typeof require('vue3-text-clamp').default.install, 'function');
+  const installed = require('vue3-text-clamp').default;
+  assert.equal(typeof installed.install, 'function');
+  assert.equal(require('vue3-text-clamp/lib/text-clamp.js').default, installed);
+  assert.equal(require('vue3-text-clamp/lib/text-clamp.esm.js').default, installed);
+  const Child = { name: 'Child', render: () => null };
+  const app = createSSRApp({});
+  app.use(withInstall(Child, 'Custom', ['Alias']));
+  assert.equal(app.component('Custom'), Child);
+  assert.equal(app.component('Alias'), Child);
 });
 
 test('server renders escaped text and both historical and PascalCase tags', async () => {
