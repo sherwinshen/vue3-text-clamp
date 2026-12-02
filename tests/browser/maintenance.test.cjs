@@ -12,6 +12,18 @@ const testCases=[
   ['initial expanded',async(p)=>{ const s=await p.evaluate(t=>mount({text:t,expanded:true,maxLines:2}),long);assert.equal(s.text,long);}],
   ['changed expanded text',async(p)=>{ await p.evaluate(()=>mount({text:'previous',maxLines:2}));await p.evaluate(()=>patch({expanded:true}));const s=await p.evaluate(()=>patch({text:'replacement'}));assert.equal(s.text,'replacement');assert.equal(s.aria,'replacement');}],
   ['clear and refill',async(p)=>{ await p.evaluate(()=>mount({text:'previous',maxLines:2}));const a=await p.evaluate(()=>patch({text:''}));assert.equal(a.text,'');const b=await p.evaluate(()=>patch({text:'restored'}));assert.equal(b.text,'restored');}],
+  ['missing/null async text does not throw and can fill, clear and reinitialize',async(p)=>{
+    const exceptions=[];p.on('pageerror',e=>exceptions.push(e.message));
+    const a=await p.evaluate(()=>mount({maxLines:2,autoResize:true}));
+    assert.equal(a.text,'');assert.equal(a.observed,0);
+    const b=await p.evaluate(()=>patch({text:'Loaded'}));
+    assert.equal(b.text,'Loaded');assert.equal(b.observed,1);
+    const c=await p.evaluate(()=>patch({text:null}));
+    assert.equal(c.text,'');assert.equal(c.observed,0);
+    const d=await p.evaluate(()=>patch({text:'Reloaded'}));
+    assert.equal(d.text,'Reloaded');assert.equal(d.observed,1);
+    assert.deepEqual(exceptions,[]);
+  }],
   ['collapse with maxHeight',async(p)=>{await p.evaluate(t=>mount({text:t,maxHeight:20}),long); const expanded=await p.evaluate(()=>patch({expanded:true}));assert.equal(expanded.text,long);const s=await p.evaluate(()=>patch({expanded:false}));assert.match(s.text,/…$/); assert.equal(s.scroll,s.height);}],
   ['unobserve on disable plus empty',async(p)=>{const a=await p.evaluate(()=>mount({text:'short',autoResize:true,maxLines:2}));assert.equal(a.observed,1);const b=await p.evaluate(()=>patch({text:'',autoResize:false}));assert.equal(b.observed,0);}],
   ['unobserve on unmount',async(p)=>{const a=await p.evaluate(()=>mount({text:'short',autoResize:true,maxLines:2}));assert.equal(a.observed,1);const b=await p.evaluate(()=>unmount());assert.equal(b.observed,0);}],

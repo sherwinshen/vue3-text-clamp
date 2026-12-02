@@ -58,14 +58,17 @@ const emits = defineEmits<{
 
 // Render meaningful markup on the server and keep Vue from overwriting the
 // browser-measured text on unrelated render updates.
-const initialText = props.text;
+// In untyped clients an async source can briefly be null or absent even
+// though the public prop contract is string. Keep the legacy empty state.
+const inputText = computed(() => props.text == null ? "" : String(props.text));
+const initialText = inputText.value;
 const boundaries = computed(() => {
-  if (!/[^ -~]/.test(props.text)) return undefined;
+  if (!/[^ -~]/.test(inputText.value)) return undefined;
   const offsets = [0];
-  for (const part of splitGraphemes(props.text)) offsets.push(offsets[offsets.length - 1] + part.length);
+  for (const part of splitGraphemes(inputText.value)) offsets.push(offsets[offsets.length - 1] + part.length);
   return offsets;
 });
-const textLength = computed(() => boundaries.value ? boundaries.value.length - 1 : props.text.length);
+const textLength = computed(() => boundaries.value ? boundaries.value.length - 1 : inputText.value.length);
 const at = (offset: number) => boundaries.value ? boundaries.value[offset] : offset;
 
 const textClampRef = ref<HTMLElement | null>(null);
@@ -98,7 +101,7 @@ const cleanUp = () => {
   observed = null;
 };
 const syncResize = () => {
-  const root = props.autoResize && props.text ? textClampRef.value : null;
+  const root = props.autoResize && inputText.value ? textClampRef.value : null;
   if (root === observed) return;
   cleanUp();
   if (root) {
@@ -108,7 +111,7 @@ const syncResize = () => {
 };
 const init = () => {
   syncResize();
-  if (state.localExpanded || !props.text) {
+  if (state.localExpanded || !inputText.value) {
     clampAt(textLength.value);
   } else {
     state.offset = textLength.value;
@@ -173,7 +176,7 @@ const moveEdge = (steps: number) => {
 };
 
 const isClamped = computed(() => {
-  if (!props.text) return false;
+  if (!inputText.value) return false;
   return state.offset !== textLength.value;
 });
 let clampEvent: ReturnType<typeof setTimeout> | undefined;
@@ -190,21 +193,21 @@ const scheduleClampEvent = () => {
 };
 watch(isClamped, scheduleClampEvent);
 const realText = computed(() => {
-  return isClamped.value ? clampedText.value : props.text;
+  return isClamped.value ? clampedText.value : inputText.value;
 });
 const clampedText = computed(() => {
   const count = Math.min(state.offset, textLength.value);
   const length = textLength.value;
   if (count <= 0) return props.ellipsis;
   if (props.location === "start") {
-    return props.ellipsis + props.text.slice(at(length - count)).trim();
+    return props.ellipsis + inputText.value.slice(at(length - count)).trim();
   }
   if (props.location === "middle") {
     const split = Math.floor(count / 2);
-    return props.text.slice(0, at(split)).trim() + props.ellipsis +
-      (split ? props.text.slice(at(length - split)).trim() : "");
+    return inputText.value.slice(0, at(split)).trim() + props.ellipsis +
+      (split ? inputText.value.slice(at(length - split)).trim() : "");
   }
-  return props.text.slice(0, at(count)).trim() + props.ellipsis;
+  return inputText.value.slice(0, at(count)).trim() + props.ellipsis;
 });
 
 const expand = () => {
@@ -246,7 +249,7 @@ watch(
   }
 );
 watch(
-  [() => props.text, () => props.autoResize],
+  [inputText, () => props.autoResize],
   () => {
     nextTick(() => {
       if (mounted) init();
@@ -295,7 +298,7 @@ function syncLayout(invalidate = false) {
 
 async function reconcileSlots() {
   try {
-    if (state.localExpanded || !props.text) return;
+    if (state.localExpanded || !inputText.value) return;
     // Scope reconciliation to actual named slots; the no-slot resize path remains
     // synchronous. If the slot alternates with clamped, retain the measured cut.
     await nextTick();

@@ -28,3 +28,12 @@ test('server renders escaped text and both historical and PascalCase tags', asyn
   assert.equal((html.match(/class="text-clamp"/g) ?? []).length, 2);
   assert.match(html, />&lt;safe&gt;&amp; visible<\/span>/);
 });
+
+test('SSR tolerates null/omitted async text and renders an empty span', async () => {
+  for(const value of [undefined, null]) {
+    const app=createSSRApp({ render: () => h(TextClamp, {text:value,maxLines:2}) });
+    app.config.warnHandler=()=>{}; // Vue's public string prop validation still applies.
+    const html=await renderToString(app);
+    assert.match(html, /<span><span><\/span><\/span>/);
+  }
+});
