@@ -26,7 +26,7 @@ window.mount = async (props, opts={}) => {
   if(opts.global) app.use(C);
   app.mount('#app');
   const snapshot = () => {
-    const el=document.querySelector('.text-clamp'),t=el?.querySelector('[aria-label]');
+    const el=document.querySelector('.text-clamp'),t=[...el?.querySelectorAll(':scope > span > span:not(#slot)') ?? []][0];
     return {text:t?.textContent,aria:t?.getAttribute('aria-label'),scroll:el?.scrollHeight,height:el?.offsetHeight,clientHeight:el?.clientHeight,observed:observed.size,events:[...events],expandedEvents:[...expandedEvents],slot:el?.querySelector('#slot')?.textContent};
   };
   window.getWindowState = snapshot;

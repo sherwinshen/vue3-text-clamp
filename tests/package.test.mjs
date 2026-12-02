@@ -34,6 +34,7 @@ test('SSR tolerates null/omitted async text and renders an empty span', async ()
     const app=createSSRApp({ render: () => h(TextClamp, {text:value,maxLines:2}) });
     app.config.warnHandler=()=>{}; // Vue's public string prop validation still applies.
     const html=await renderToString(app);
-    assert.match(html, /<span><span><\/span><\/span>/);
+    assert.match(html.replace(/<!--.*?-->/g, ""), /<span><span><\/span><\/span>/);
+    assert.doesNotMatch(html, /aria-label=/);
   }
 });
