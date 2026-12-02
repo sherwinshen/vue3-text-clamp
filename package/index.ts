@@ -1,14 +1,20 @@
-import type { App, Plugin } from "vue";
+import type { App, Component, Plugin } from "vue";
 import TextClampComp from "./text-clamp.vue";
 
 type SFCWithInstall<T> = T & Plugin;
 export const withInstall = <T>(comp: T) => {
   (comp as SFCWithInstall<T>).install = function (app: App) {
-    app.component((comp as any).__name, comp);
+    const component = comp as Component & { __name: string };
+    app.component(component.__name, component);
   };
   return comp;
 };
 
 const TextClamp = withInstall(TextClampComp);
+const installLegacyName = (TextClamp as typeof TextClamp & { install: (app: App) => void }).install;
+Object.assign(TextClamp, { install(app: App) {
+  installLegacyName(app);
+  app.component("TextClamp", TextClamp);
+} });
 
 export default TextClamp;

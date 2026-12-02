@@ -2,15 +2,16 @@
   "name": "vue3-text-clamp",
   "author": "Sherwin Shen",
   "description": "Vue3 component which allows you to ellipsis your multiline text.",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",
     "preview": "vite preview",
-    "build:lib": "vue-tsc --noEmit && rm -rf lib && npx rollup -c build/rollup.config.ts"
+    "build:lib": "vue-tsc --noEmit && vite build --config build/vite.maintenance.config.ts && node build/copy-maintenance-types.mjs",
+    "test": "npm run build:lib && node --test tests/package.test.mjs && node tests/browser/maintenance.test.cjs"
   },
-  "main": "lib/text-clamp.js",
+  "main": "lib/text-clamp.cjs",
   "module": "lib/text-clamp.esm.js",
   "types": "lib/types/index.d.ts",
   "license": "MIT",
@@ -20,20 +21,18 @@
   },
   "devDependencies": {
     "@highlightjs/vue-plugin": "^2.1.0",
-    "@rollup/plugin-node-resolve": "^13.3.0",
-    "@vitejs/plugin-vue": "^3.0.0",
-    "@vue/compiler-sfc": "^3.2.37",
+    "@playwright/test": "1.56.1",
+    "@types/node": "^22.0.0",
+    "@vitejs/plugin-vue": "^5.2.4",
     "highlight.js": "^11.6.0",
     "less": "^4.1.3",
-    "rollup": "^2.77.2",
-    "rollup-plugin-terser": "^7.0.2",
-    "rollup-plugin-typescript2": "^0.32.1",
-    "rollup-plugin-vue": "^6.0.0",
     "spectre.css": "^0.5.9",
-    "typescript": "^4.6.4",
-    "vite": "^3.0.0",
+    "typescript": "~5.8.3",
+    "unicode-segmenter": "^0.14.0",
+    "vite": "^6.4.0",
+    "vue": "^3.5.0",
     "vue-i18n": "^9.2.2",
-    "vue-tsc": "^0.38.4"
+    "vue-tsc": "^2.2.12"
   },
   "peerDependencies": {
     "resize-detector": "^0.3.0",
@@ -53,5 +52,31 @@
     "text-overflow",
     "ellipsis",
     "typescript"
+  ],
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./lib/types/index.d.ts",
+        "default": "./lib/text-clamp.esm.js"
+      },
+      "require": {
+        "types": "./lib/types/index.d.cts",
+        "default": "./lib/text-clamp.cjs"
+      }
+    },
+    "./lib/types/index": {
+      "types": "./lib/types/index.d.ts"
+    },
+    "./lib/types/text-clamp": {
+      "types": "./lib/types/text-clamp.d.ts"
+    },
+    "./*": "./*"
+  },
+  "unpkg": "./lib/text-clamp.js",
+  "jsdelivr": "./lib/text-clamp.js",
+  "files": [
+    "lib",
+    "THIRD_PARTY_NOTICES",
+    "CHANGELOG.md"
   ]
 }
