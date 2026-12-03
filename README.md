@@ -50,3 +50,15 @@ import TextClamp from 'vue3-text-clamp';
 ## License
 
 MIT License (MIT). Please see [License File](./LICENSE) for more information.
+
+## Development
+
+This release line uses npm as its lockfile source of truth. Use Node 22:
+
+```sh
+npm ci
+npx playwright install chromium firefox webkit
+npm test
+```
+
+Use `autoResize` to recalculate when the clamp element resizes. It remains off by default. Rendered slot mutations are measured. Call the exposed `refresh()` method after an external style change that leaves the observed layout size unchanged. See [compatibility notes](./COMPATIBILITY.md) for 0.1.2 and beta upgrades.
